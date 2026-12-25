@@ -1120,6 +1120,14 @@
         var markersHtml = '';
         var textLabelsHtml = '';
 
+        // 가장자리 지점의 라벨이 차트 밖으로 잘리지 않도록 가운데 정렬 보정
+        function labelShiftX(x) {
+            var left = x - 30, right = x + 30;
+            if (left < 2) return 2 - left;
+            if (right > svgW - 2) return (svgW - 2) - right;
+            return 0;
+        }
+
         pathCoords.forEach(function (pt, idx) {
             var isMax = (points[idx].rate === maxObj.rate && points[idx].dateStr === maxObj.dateStr);
             var isMin = (points[idx].rate === minObj.rate && points[idx].dateStr === minObj.dateStr);
@@ -1127,13 +1135,13 @@
 
             if (isMax) {
                 markersHtml += '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="4.5" fill="var(--red)" stroke="#ffffff" stroke-width="1.5"/>';
-                textLabelsHtml += '<g transform="translate(' + pt.x + ', ' + (pt.y - 8) + ')">' +
+                textLabelsHtml += '<g transform="translate(' + (pt.x + labelShiftX(pt.x)) + ', ' + (pt.y - 8) + ')">' +
                     '<rect x="-30" y="-13" width="60" height="13" rx="4" fill="var(--red)" opacity="0.95"/>' +
                     '<text x="0" y="-4" fill="#ffffff" font-size="8.5" font-weight="900" text-anchor="middle">▲최고 ' + pt.rate.toFixed(1) + '</text></g>';
             }
             if (isMin) {
                 markersHtml += '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="4.5" fill="var(--sky)" stroke="#ffffff" stroke-width="1.5"/>';
-                textLabelsHtml += '<g transform="translate(' + pt.x + ', ' + (pt.y + 14) + ')">' +
+                textLabelsHtml += '<g transform="translate(' + (pt.x + labelShiftX(pt.x)) + ', ' + (pt.y + 14) + ')">' +
                     '<rect x="-30" y="-11" width="60" height="13" rx="4" fill="var(--sky)" opacity="0.95"/>' +
                     '<text x="0" y="-2" fill="#000000" font-size="8.5" font-weight="900" text-anchor="middle">▼최저 ' + pt.rate.toFixed(1) + '</text></g>';
             }
