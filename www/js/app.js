@@ -34,7 +34,7 @@
     var resultCard = $('result_card'), finalRes = $('final_res'), resultBadge = $('result_mode_badge');
     var rateInfoLine = $('rate_info_line'), breakdownLine = $('breakdown_line');
     var historyBox = $('history_box'), historyCount = $('history_count'), btnClearHistory = $('btn_clear_history');
-    var guideGrid = $('guide_grid'), guideOpen = $('guide_open');
+    var guideGrid = $('guide_grid'), guideHead = $('guide_head');
     var trendTitle = $('trend_title'), trendTrack = $('trend_slider_track');
     var trendSlideUsd = $('trend_slide_usd'), trendSlideSel = $('trend_slide_sel');
     var dot0 = $('dot_0'), dot1 = $('dot_1'), trendArea = $('trend_area');
@@ -1448,10 +1448,7 @@
             if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
             if (action) action();
         });
-        guideOpen.addEventListener('click', function () { openGuidePopup(); });
-        guideOpen.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openGuidePopup(); }
-        });
+        guideHead.addEventListener('click', function (e) { e.stopPropagation(); openGuidePopup(); });
 
         guideModal.addEventListener('click', function (e) { if (e.target === guideModal) closeGuidePopup(); });
         trendModal.addEventListener('click', function (e) { if (e.target === trendModal) closeTrendPopup(); });

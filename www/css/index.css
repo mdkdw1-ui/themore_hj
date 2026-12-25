@@ -685,10 +685,35 @@ button { font-family: inherit; }
     gap: 10px;
     align-items: center;
 }
-.guide-left-area { flex: 1.15; display: flex; flex-direction: column; min-width: 0; cursor: pointer; }
-.guide-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 2px; }
+.guide-left-area { flex: 1.15; display: flex; flex-direction: column; min-width: 0; }
+.guide-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    min-height: 26px;
+    margin: 0 0 2px 0;
+    padding: 0 2px;
+    background: none;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+}
+.guide-head:active { background: var(--chip-bg); }
 .guide-title { font-size: 10.5px; color: var(--muted); font-weight: 800; white-space: nowrap; }
-.guide-more { font-size: 10px; color: var(--sky); font-weight: 800; white-space: nowrap; }
+.guide-more {
+    font-size: 10px;
+    color: var(--sky);
+    font-weight: 800;
+    white-space: nowrap;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--chip-bg);
+    border: 1px solid var(--faint);
+}
 .guide-grid { display: flex; flex-direction: column; width: 100%; }
 .guide-item {
     display: grid;
@@ -1045,8 +1070,9 @@ body.large-font-mode .hist-meta { font-size: 12px; }
 body.large-font-mode .hist-right { font-size: 19px; }
 body.large-font-mode .guide-panel { order: 7; flex: .7; display: block; padding: 6px 10px; }
 body.large-font-mode .guide-right-area { display: none !important; }
+body.large-font-mode .guide-head { min-height: 34px; }
 body.large-font-mode .guide-title { font-size: 13px; }
-body.large-font-mode .guide-more { font-size: 12px; }
+body.large-font-mode .guide-more { font-size: 12px; padding: 3px 10px; }
 body.large-font-mode .guide-item {
     grid-template-columns: 115px 40px 1fr;
     background: var(--option-bg);
