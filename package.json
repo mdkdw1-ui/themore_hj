@@ -1,11 +1,11 @@
 {
   "name": "com.hj.themore",
   "displayName": "The More for HJ",
-  "version": "1.0.0",
-  "description": "A sample Apache Cordova application that responds to the deviceready event.",
+  "version": "1.1.0",
+  "description": "더모아현주 — 해외 결제 최적화 도우미 (The More for HJ). 해외 결제 금액의 청구 예정 원화 금액과 구간별 최대 효율 외화 금액을 계산한다.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test tests/"
   },
   "keywords": [
     "ecosystem:cordova"
