@@ -687,7 +687,8 @@
                 return;
             }
             var ymd = getParamDateStr(cursor);
-            if (historyMap[ymd] && ymd !== todayYmd) {
+            // v1.1.1: 오늘 환율은 applyFinalRate 가 이미 저장했으므로 다시 받지 않습니다.
+            if (historyMap[ymd]) {
                 var cachedCursor = new Date(cursor.getTime());
                 cachedCursor.setDate(cachedCursor.getDate() - 1);
                 fetchNext(cachedCursor, pendingCount + 1);
@@ -1009,7 +1010,41 @@
             row.appendChild(left);
             row.appendChild(right);
             row.addEventListener('click', function () { restoreHistoryItem(item); });
-            historyBox.appendChild(row);
+
+            // v1.1.1: 기록 한 건만 지울 수 있는 작은 ✕ 버튼 (전체 삭제만 있던 불편 해소)
+            var wrap = document.createElement('div');
+            wrap.className = 'hist-row';
+            wrap.appendChild(row);
+            var del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'hist-del';
+            del.setAttribute('aria-label', '이 기록 삭제');
+            del.textContent = '✕';
+            del.addEventListener('click', function (e) {
+                if (e && e.stopPropagation) e.stopPropagation();
+                deleteHistoryItem(item);
+            });
+            wrap.appendChild(del);
+            historyBox.appendChild(wrap);
+        });
+    }
+
+    /** v1.1.1: 기록 한 건만 삭제하고, 토스트의 '되돌리기'로 그 자리에 복원합니다. */
+    function deleteHistoryItem(item) {
+        var idx = historyLog.indexOf(item);
+        if (idx < 0) { showToast('삭제할 기록을 찾지 못했어요'); return; }
+        var removed = historyLog.splice(idx, 1)[0];
+        saveAppState();
+        renderHistory();
+        showToast('기록 1개를 지웠어요', {
+            actionLabel: '되돌리기',
+            duration: 6000,
+            action: function () {
+                historyLog.splice(Math.min(idx, historyLog.length), 0, removed);
+                saveAppState();
+                renderHistory();
+                showToast('기록을 되돌렸어요');
+            }
         });
     }
 
@@ -1479,6 +1514,22 @@
         window.addEventListener('online', function () {
             if (statusLbl.getAttribute('data-state') === 'offline' || statusLbl.getAttribute('data-state') === 'error') syncRateLoader();
         });
+
+        // v1.1.1: 안드로이드 뒤로가기 — 열린 팝업·통화 선택 목록을 먼저 닫고,
+        // 열려 있는 것이 없을 때만 앱을 종료합니다. (예전에는 팝업이 열린 채
+        // 뒤로가기를 누르면 곧바로 앱이 꺼졌습니다.)
+        document.addEventListener('backbutton', function (e) {
+            if (guideModal.classList.contains('open')) { closeGuidePopup(); return; }
+            if (trendModal.classList.contains('open')) { closeTrendPopup(); return; }
+            if (topDropdown.classList.contains('active') || bottomDropdown.classList.contains('active')) {
+                closeAllDropdowns();
+                return;
+            }
+            if (e && e.preventDefault) e.preventDefault();
+            if (navigator.app && typeof navigator.app.exitApp === 'function') {
+                navigator.app.exitApp();
+            }
+        }, false);
 
         // 앱이 다시 앞으로 나왔을 때 10분 이상 지난 환율이면 새로 고침
         function resumeRefresh() {

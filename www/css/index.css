@@ -677,6 +677,27 @@ button { font-family: inherit; }
 .hist-meta .manual-tag { color: var(--pink); }
 .hist-right { font-size: 15px; font-weight: 900; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -.2px; }
 .hist-item.legacy { font-size: 12.5px; font-weight: 700; color: var(--log-data); }
+/* v1.1.1: 기록 한 건 삭제 버튼 */
+.hist-row { display: flex; align-items: stretch; gap: 5px; flex-shrink: 0; }
+.hist-row .hist-item { flex: 1; min-width: 0; }
+.hist-del {
+    flex-shrink: 0;
+    width: 32px;
+    padding: 0;
+    border-radius: 10px;
+    border: 1px solid var(--faint);
+    background: var(--option-bg);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .12s ease, color .12s ease;
+}
+.hist-del:active { background: var(--chip-active); color: var(--red); }
 
 /* ───────── 최적 결제선 + 추세 패널 ───────── */
 .guide-panel {
@@ -1068,6 +1089,7 @@ body.large-font-mode .log-empty { font-size: 15px; }
 body.large-font-mode .hist-amt { font-size: 17px; }
 body.large-font-mode .hist-meta { font-size: 12px; }
 body.large-font-mode .hist-right { font-size: 19px; }
+body.large-font-mode .hist-del { width: 40px; font-size: 13px; }
 body.large-font-mode .guide-panel { order: 7; flex: .7; display: block; padding: 6px 10px; }
 body.large-font-mode .guide-right-area { display: none !important; }
 body.large-font-mode .guide-head { min-height: 34px; }
