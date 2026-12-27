@@ -198,6 +198,37 @@ test('기록 되불러오기: 표시 외화 금액 파싱', () => {
     assert.equal(Number.isNaN(C.parseDisplayedForeign('4.38$')), true);
 });
 
+test('통화 기호: 모든 통화에 기호가 있고 한글이 섞이지 않는다', () => {
+    C.getCurrencyList().forEach((c) => {
+        assert.ok(typeof c.symbol === 'string' && c.symbol.length > 0, c.code + ' 기호');
+        assert.equal(/[\uAC00-\uD7A3\u3131-\u318E]/.test(c.symbol), false, c.code + ' 기호에 한글이 섞임: ' + c.symbol);
+    });
+    assert.equal(info('KWD').symbol, 'د.ك');
+    assert.equal(info('BHD').symbol, 'د.ب');
+    assert.equal(info('QAR').symbol, 'ر.ق');
+    assert.equal(info('SAR').symbol, 'ر.س');
+    assert.equal(info('COP').stroke, undefined);
+});
+
+test('오프라인 추세: 저장된 이력만으로 점을 만들고 빈 날은 이어 붙인다', () => {
+    const ymds = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'];
+    const dates = ['12/01', '12/02', '12/03', '12/04', '12/05'];
+    const map = { '2026-12-02': 1350, '2026-12-05': 1370 };
+    const out = C.buildStoredTrendPoints(map, ymds, dates, 1);
+    assert.ok(out);
+    assert.equal(out.realCount, 2);
+    assert.deepEqual(out.points.map((p) => p.rate), [1350, 1350, 1350, 1350, 1370]);
+    assert.equal(out.points[0].dateStr, '12/01');
+    // 선택 통화로 바꿀 때는 배율을 곱한다
+    const scaled = C.buildStoredTrendPoints(map, ymds, dates, 900 / 1350);
+    assert.ok(Math.abs(scaled.points[2].rate - 900) < 1e-9);
+    assert.ok(Math.abs(scaled.points[4].rate - 1370 * 900 / 1350) < 1e-9);
+    // 저장값이 하나도 없으면 null — 가짜 데이터를 만들지 않는다
+    assert.equal(C.buildStoredTrendPoints({}, ymds, dates, 1), null);
+    assert.equal(C.buildStoredTrendPoints(null, ymds, dates, 1), null);
+    assert.equal(C.buildStoredTrendPoints(map, ymds, [], 1), null);
+});
+
 test('통화 목록: 기타 통화는 주요 통화를 제외하고 대륙으로 거른다', () => {
     const all = C.getSubCurrencyList('ALL');
     assert.equal(all.some((c) => c.isMajor), false);

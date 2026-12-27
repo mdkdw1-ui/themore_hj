@@ -321,7 +321,6 @@ button { font-family: inherit; }
     box-shadow: 0 16px 40px rgba(0, 0, 0, .6);
 }
 .custom-select.active .select-options { display: block; }
-.options-head { font-size: 10.5px; font-weight: 800; color: var(--muted); padding: 2px 4px 6px 4px; }
 .options-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 .option-item {
     padding: 9px 4px;
@@ -885,7 +884,6 @@ button { font-family: inherit; }
     grid-template-columns: 78px 18px 1fr;
     align-items: center;
     width: 100%;
-    font-size: 14.5px;
     padding: 7px 10px;
     background: var(--option-bg);
     border: 1px solid var(--faint);
@@ -1001,6 +999,20 @@ button { font-family: inherit; }
     letter-spacing: -.2px;
     border: 1px solid rgba(255, 255, 255, .25);
 }
+.chart-empty {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
+    padding: 0 10px;
+}
+.chart-empty small { font-size: 10px; font-weight: 700; opacity: .85; }
 .trend-close-hint { text-align: center; font-size: 10.5px; color: var(--muted); font-weight: 800; animation: pulseHint 2s infinite; }
 @keyframes pulseHint { 0% { opacity: .45; } 50% { opacity: .95; } 100% { opacity: .45; } }
 

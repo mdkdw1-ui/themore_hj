@@ -53,17 +53,17 @@ const CURRENCY_MAP = {
     "RUB": { code: "RUB", name: "러시아 루블", symbol: "₽", rate_unit: 1, default: 14.50, continent: "EU_ME" },
     "TRY": { code: "TRY", name: "터키 리라", symbol: "₺", rate_unit: 1, default: 39.50, continent: "EU_ME" },
     "AED": { code: "AED", name: "UAE 디르함", symbol: "د.إ", rate_unit: 1, default: 367.00, continent: "EU_ME" },
-    "SAR": { code: "SAR", name: "사우디 리얄", symbol: "ر.스", rate_unit: 1, default: 359.00, continent: "EU_ME" },
-    "KWD": { code: "KWD", name: "쿠웨이트 디나르", symbol: "د.ㅋ", rate_unit: 1, default: 4400.00, continent: "EU_ME" },
-    "BHD": { code: "BHD", name: "바레인 디나르", symbol: ".د.배", rate_unit: 1, default: 3580.00, continent: "EU_ME" },
-    "QAR": { code: "QAR", name: "카타르 리얄", symbol: "ر.기", rate_unit: 1, default: 370.00, continent: "EU_ME" },
+    "SAR": { code: "SAR", name: "사우디 리얄", symbol: "ر.س", rate_unit: 1, default: 359.00, continent: "EU_ME" },
+    "KWD": { code: "KWD", name: "쿠웨이트 디나르", symbol: "د.ك", rate_unit: 1, default: 4400.00, continent: "EU_ME" },
+    "BHD": { code: "BHD", name: "바레인 디나르", symbol: "د.ب", rate_unit: 1, default: 3580.00, continent: "EU_ME" },
+    "QAR": { code: "QAR", name: "카타르 리얄", symbol: "ر.ق", rate_unit: 1, default: 370.00, continent: "EU_ME" },
     "ZAR": { code: "ZAR", name: "남아공 랜드", symbol: "R", rate_unit: 1, default: 74.00, continent: "EU_ME" },
     "EGP": { code: "EGP", name: "이집트 파운드", symbol: "E£", rate_unit: 1, default: 28.00, continent: "EU_ME" },
     "CAD": { code: "CAD", name: "캐나다 달러", symbol: "C$", rate_unit: 1, default: 990.00, continent: "AMERICA" },
     "MXN": { code: "MXN", name: "멕시코 페소", symbol: "$", rate_unit: 1, default: 68.00, continent: "AMERICA" },
     "BRL": { code: "BRL", name: "브라질 헤알", symbol: "R$", rate_unit: 1, default: 240.00, continent: "AMERICA" },
     "CLP": { code: "CLP", name: "칠레 페소", symbol: "$", rate_unit: 1, default: 1.45, continent: "AMERICA" },
-    "COP": { code: "COP", name: "콜롬비아 페소", symbol: "$", stroke: "1", default: 0.33, continent: "AMERICA" },
+    "COP": { code: "COP", name: "콜롬비아 페소", symbol: "$", default: 0.33, continent: "AMERICA" },
     "PEN": { code: "PEN", name: "페루 누에보솔", symbol: "S/.", rate_unit: 1, default: 360.00, continent: "AMERICA" }
 };
 
@@ -260,6 +260,46 @@ const CURRENCY_MAP = {
         };
     }
 
+    /**
+     * 기기에 저장된 USD 환율 이력(ymd -> USD/KRW)으로 30일 추세 점들을 만든다.
+     * (인터넷/공개 API 실패 시 임의의 값을 지어내지 않고 실제로 저장된 이력만 사용)
+     * 빠진 날짜는 그 전에 저장된 가장 가까운 값으로 이어 붙이고, 시작 부분도 같은 값으로 채운다.
+     * @param {object} historyMap  { 'YYYY-MM-DD': rate }
+     * @param {string[]} ymdList   오래된 날짜부터 차례대로
+     * @param {string[]} dateStrList  표시용 날짜 ('MM/DD')
+     * @param {number} scale       선택 통화로 바꿀 때 곱하는 배율 (USD면 1)
+     * @returns {{points: Array<{dateStr: string, rate: number}>, realCount: number}|null}
+     */
+    function buildStoredTrendPoints(historyMap, ymdList, dateStrList, scale) {
+        if (!historyMap || !Array.isArray(ymdList) || !Array.isArray(dateStrList)) return null;
+        if (!ymdList.length || ymdList.length !== dateStrList.length) return null;
+        var s = isPositiveNumber(scale) ? scale : 1;
+        var raw = [];
+        var realCount = 0;
+        var lastKnown = null;
+        for (var i = 0; i < ymdList.length; i++) {
+            var v = parseFloat(historyMap[ymdList[i]]);
+            if (isPositiveNumber(v)) {
+                lastKnown = v;
+                realCount++;
+                raw.push(v);
+            } else {
+                raw.push(lastKnown);
+            }
+        }
+        if (!realCount) return null;
+        var firstKnown = null;
+        for (var j = 0; j < raw.length; j++) {
+            if (raw[j] !== null) { firstKnown = raw[j]; break; }
+        }
+        var points = [];
+        for (var k = 0; k < raw.length; k++) {
+            var usd = raw[k] !== null ? raw[k] : firstKnown;
+            points.push({ dateStr: dateStrList[k], rate: usd * s });
+        }
+        return { points: points, realCount: realCount };
+    }
+
     /** 30일 추세에서 현재가가 차지하는 위치 (0 = 최저, 100 = 최고) */
     function trendPercentile(points, rate) {
         if (!points || !points.length) return NaN;
@@ -311,6 +351,7 @@ const CURRENCY_MAP = {
         getAdjustedForeignForTarget: getAdjustedForeignForTarget,
         clampCustomTarget: clampCustomTarget,
         computeTrendStats: computeTrendStats,
+        buildStoredTrendPoints: buildStoredTrendPoints,
         trendPercentile: trendPercentile,
         parseDisplayedForeign: parseDisplayedForeign,
         getCurrencyList: getCurrencyList,

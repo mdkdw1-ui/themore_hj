@@ -17,6 +17,7 @@
     var RATE_CACHE_KEY = 'themore_rate_cache';
     var REALM_URL = 'https://api.themore.app/api/v1/rate';
     var OPEN_ER_URL = 'https://open.er-api.com/v6/latest/USD';
+    var FRANKFURTER_BASE = 'https://api.frankfurter.dev/v1/';   // 구 api.frankfurter.app 은 301 리다이렉트만 남음
     var RESUME_STALE_MS = 10 * 60 * 1000;
     var TREND_API_HEADERS = { 'sec-ch-ua-mobile': '?0', 'User-Agent': 'Mozilla/5.0 (TheMore HJ Android)' };
 
@@ -214,7 +215,11 @@
 
     function closeAllDropdowns(except) {
         [topDropdown, bottomDropdown].forEach(function (el) {
-            if (el && el !== except) el.classList.remove('active');
+            if (el && el !== except) {
+                el.classList.remove('active');
+                var tr = el.querySelector('.select-trigger');
+                if (tr) tr.setAttribute('aria-expanded', 'false');
+            }
         });
     }
 
@@ -225,6 +230,8 @@
         closeAllDropdowns();
         if (!isActive) {
             target.classList.add('active');
+            var targetTrigger = target.querySelector('.select-trigger');
+            if (targetTrigger) targetTrigger.setAttribute('aria-expanded', 'true');
             var search = target.querySelector('.option-search');
             if (search && search.value) {
                 search.value = '';
@@ -241,7 +248,9 @@
         var items = container.querySelectorAll('.option-item');
         for (var i = 0; i < items.length; i++) {
             var el = items[i];
-            el.classList.toggle('selected', el.getAttribute('data-code') === code);
+            var on = el.getAttribute('data-code') === code;
+            el.classList.toggle('selected', on);
+            el.setAttribute('aria-selected', on ? 'true' : 'false');
         }
     }
 
@@ -284,6 +293,7 @@
             var div = document.createElement('div');
             div.className = 'option-item' + (code === selectedCurrencyCode ? ' selected' : '');
             div.setAttribute('role', 'option');
+            div.setAttribute('aria-selected', code === selectedCurrencyCode ? 'true' : 'false');
             div.setAttribute('data-code', code);
             div.textContent = cur.name + ' (' + code + ')';
             div.addEventListener('click', function (e) {
@@ -311,6 +321,7 @@
             var div = document.createElement('div');
             div.className = 'option-item' + (code === selectedContinentCode ? ' selected' : '');
             div.setAttribute('role', 'option');
+            div.setAttribute('aria-selected', code === selectedContinentCode ? 'true' : 'false');
             div.setAttribute('data-code', code);
             div.textContent = CONTINENTS[code];
             div.addEventListener('click', function (e) {
@@ -367,6 +378,7 @@
             var div = document.createElement('div');
             div.className = 'option-item' + (info.code === selectedCurrencyCode ? ' selected' : '');
             div.setAttribute('role', 'option');
+            div.setAttribute('aria-selected', info.code === selectedCurrencyCode ? 'true' : 'false');
             div.setAttribute('data-code', info.code);
             div.textContent = info.name + ' (' + info.code + ')';
             div.addEventListener('click', function (e) {
@@ -1057,7 +1069,15 @@
         if (isFinite(val) && val > 0) {
             amountInput.value = C.sanitizeAmountInput(String(val));
             amountClear.classList.add('show');
-            showToast((info ? info.name + ' ' : '') + '금액을 불러왔어요');
+            // v1.1.2: 수동 환율로 계산한 기록은 그 환율까지 되살려, 계산을 누르면 기록과 같은 금액이 나온다.
+            var restoredManual = false;
+            var manualVal = Number(item.manualRate);
+            if (item.isManual && isFinite(manualVal) && manualVal > 0) {
+                rateInput.value = manualVal.toFixed(2);
+                refreshRateInputState();
+                restoredManual = true;
+            }
+            showToast((info ? info.name + ' ' : '') + (restoredManual ? '금액과 수동 환율을 불러왔어요' : '금액을 불러왔어요'));
         } else {
             showToast('금액을 불러올 수 없어요');
         }
@@ -1084,7 +1104,7 @@
     }
 
     // ───────── 30일 추세 팝업 ─────────
-    function renderChartWithPoints(points, isUsdMode) {
+    function renderChartWithPoints(points, isUsdMode, todayNote) {
         globalRenderedPoints = points;
 
         var maxObj = points[0], minObj = points[0];
@@ -1103,7 +1123,7 @@
         popTodayRate.textContent = activeTodayRate.toFixed(2) + ' 원';
 
         var now = new Date();
-        popTodayDate.textContent = '실시간 동기화 완료\n(' + pad2(now.getMonth() + 1) + '/' + pad2(now.getDate()) + ' 기준)';
+        popTodayDate.textContent = todayNote || ('실시간 동기화 완료\n(' + pad2(now.getMonth() + 1) + '/' + pad2(now.getDate()) + ' 기준)');
 
         if (stats) {
             popAvgRate.textContent = stats.avg.toFixed(2) + '원';
@@ -1285,29 +1305,31 @@
         var startDate = getParamDateStr(thirtyDaysAgo);
 
         var symbolsParam = isUsdMode ? 'KRW' : 'KRW,' + info.code;
-        var url = 'https://api.frankfurter.app/' + startDate + '..' + endDate + '?base=USD&symbols=' + symbolsParam + '&_t=' + Date.now();
+        var url = FRANKFURTER_BASE + startDate + '..' + endDate + '?base=USD&symbols=' + symbolsParam + '&_t=' + Date.now();
 
+        // v1.1.2: 공개 환율 API를 못 쓰는 상황(오프라인·장애)에서는 임의의 값을 지어내지 않고,
+        // 기기에 실제로 저장된 USD 환율 이력으로 차트를 만들고 그 출처를 화면에 밝힌다.
         function runFallbackChart() {
-            var points = [];
-            var seed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
-            var lcgRandom = function () {
-                seed = (seed * 1664525 + 1013904223) % 4294967296;
-                return seed / 4294967296;
-            };
             var activeTodayRate = isUsdMode ? globalCachedUsdTt : rawNumericRate;
-            var tempRates = new Array(30);
-            tempRates[29] = activeTodayRate;
-            for (var i = 28; i >= 0; i--) {
-                var stepSize = (activeTodayRate / 1350.0) * 5.0;
-                var step = (lcgRandom() - 0.495) * stepSize;
-                tempRates[i] = tempRates[i + 1] + step;
-            }
-            for (var k = 29; k >= 0; k--) {
+            var historyMap = readUsdHistory();
+            var ymds = [], dateStrs = [];
+            for (var i = 29; i >= 0; i--) {
                 var d = new Date(today.getTime());
-                d.setDate(today.getDate() - k);
-                points.push({ dateStr: pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()), rate: tempRates[29 - k] });
+                d.setDate(today.getDate() - i);
+                ymds.push(getParamDateStr(d));
+                dateStrs.push(pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()));
             }
-            renderChartWithPoints(points, isUsdMode);
+            var scale = isUsdMode ? 1 : (rawNumericRate / globalCachedUsdTt);
+            var built = C.buildStoredTrendPoints(historyMap, ymds, dateStrs, scale);
+            if (!built) {
+                renderTrendUnavailable(activeTodayRate, isUsdMode, info);
+                return;
+            }
+            built.points[29].rate = activeTodayRate;
+            if (isUsdMode) popTrendTitle.textContent = '기기에 저장된 환율 이력 (USD 기준 30일)';
+            else popTrendTitle.textContent = '기기에 저장된 환율 이력 (' + info.name + ' ' + info.code + ' 기준 30일)';
+            renderChartWithPoints(built.points, isUsdMode,
+                '저장된 이력 ' + built.realCount + '일 기준\n(' + pad2(today.getMonth() + 1) + '/' + pad2(today.getDate()) + ' 날짜)');
         }
 
         function processFrankfurterData(data) {
@@ -1375,6 +1397,27 @@
         } else {
             runFallbackChart();
         }
+    }
+
+    /** 공개 API도, 저장된 이력도 없을 때 차트 영역에 보여 주는 안내 (가짜 데이터를 그리지 않는다) */
+    function renderTrendUnavailable(activeTodayRate, isUsdMode, info) {
+        globalRenderedPoints = [];
+        popTrendTitle.textContent = '30일 추세를 불러오지 못했어요';
+        popSummaryLabel.textContent = isUsdMode ? '오늘 달러 정산 환율 (Today USD)' : '오늘 ' + info.code + ' 교차 정산 환율';
+        popTodayRate.textContent = (isFinite(activeTodayRate) ? activeTodayRate.toFixed(2) : '-') + ' 원';
+        var now = new Date();
+        popTodayDate.textContent = '저장된 이력 없음\n(' + pad2(now.getMonth() + 1) + '/' + pad2(now.getDate()) + ' 날짜)';
+        popMaxRate.textContent = '-';
+        popMaxDate.textContent = '-';
+        popMinRate.textContent = '-';
+        popMinDate.textContent = '-';
+        popAvgRate.textContent = '-';
+        popAvgDate.textContent = '-';
+        popVsAvg.textContent = '-';
+        popVsDate.textContent = '불러오지 못했어요';
+        popVsCard.classList.remove('up', 'down');
+        popChartBox.innerHTML = '<div class="chart-empty"><span>지금은 30일 추세를 불러올 수 없어요</span>' +
+            '<small>인터넷에 연결되면 다시 확인할 수 있어요</small></div>';
     }
 
     function closeTrendPopup() {
