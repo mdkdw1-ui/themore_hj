@@ -512,10 +512,18 @@
     }
 
     function setupAmountInput() {
+        // v1.1.3: 입력하는 대로 청구예정 금액을 미리 보여 준다(계산 버튼/Enter를 누르면 기록에 남는다).
+        var previewTimer = null;
         amountInput.addEventListener('input', function () {
             var clean = C.sanitizeAmountInput(this.value);
             if (clean !== this.value) this.value = clean;
             amountClear.classList.toggle('show', this.value.length > 0);
+            if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
+            if (this.value.trim() === '') return;
+            previewTimer = setTimeout(function () {
+                previewTimer = null;
+                previewBilling();
+            }, 180);
         });
         amountInput.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') { e.preventDefault(); calculateBilling(); this.blur(); }
@@ -806,7 +814,8 @@
         var info = getInfo();
         amountInput.value = C.sanitizeAmountInput(String(value));
         amountClear.classList.add('show');
-        showToast(C.formatForeignAmount(value, info) + (info ? info.symbol : '') + ' 금액을 채웠어요 · 계산을 눌러 주세요');
+        previewBilling();   // v1.1.3: 채운 금액의 청구예정 금액을 바로 보여 준다
+        showToast(C.formatForeignAmount(value, info) + (info ? info.symbol : '') + ' 금액을 채웠어요 · 계산을 누르면 기록에 남아요');
     }
 
     function updateGuideTable() {
@@ -887,10 +896,10 @@
     function closeGuidePopup() { guideModal.classList.remove('open'); }
 
     // ───────── 계산 ─────────
-    function renderResult(b, info, currentRate, isManualRate, amount) {
+    function renderResult(b, info, currentRate, isManualRate, amount, isPreview) {
         finalRes.innerHTML = C.formatKrw(b.total) + '<span class="won">원</span>';
-        resultBadge.textContent = isManualRate ? '✏️ 수동 환율' : '실시간 환율';
-        resultBadge.className = 'result-badge ' + (isManualRate ? 'manual' : 'live');
+        resultBadge.textContent = (isManualRate ? '✏️ 수동 환율' : '실시간 환율') + (isPreview ? ' · 미리보기' : '');
+        resultBadge.className = 'result-badge ' + (isManualRate ? 'manual' : 'live') + (isPreview ? ' preview' : '');
 
         if (isManualRate) {
             rateInfoLine.innerHTML = '<span class="manual-badge">✏️ 수동환율</span><span class="sep">|</span>' +
@@ -958,11 +967,27 @@
         // USD는 수동 환율을 입력하면 그 환율로 원화 청구액을 계산한다 (기타 통화는 달러 환산에만 수동 환율 사용)
         var usdTtForCalc = (isManualRate && info.code === 'USD') ? currentRate : globalCachedUsdTt;
         var b = C.computeBilling(amount, info, currentRate, usdTtForCalc);
-        renderResult(b, info, currentRate, isManualRate, amount);
+        renderResult(b, info, currentRate, isManualRate, amount, false);
         pushHistory(amount, info, b, currentRate, isManualRate);
 
         amountInput.value = '';
         amountClear.classList.remove('show');
+    }
+
+    /** v1.1.3: 금액을 입력하는 도중 결과를 미리 보여 준다. 기록 저장·입력칸 비우기는 하지 않는다. */
+    function previewBilling() {
+        var amount = C.parseAmount(amountInput.value);
+        if (!(amount > 0)) return;
+        var info = getInfo();
+        if (!info) return;
+        var rateState = refreshRateInputState();
+        var currentRate = rateState.rate;
+        var isManualRate = rateState.manual;
+        if (!isFinite(currentRate) || currentRate <= 0) return;
+        if (!isFinite(globalCachedUsdTt) || globalCachedUsdTt <= 0) return;
+        var usdTtForCalc = (isManualRate && info.code === 'USD') ? currentRate : globalCachedUsdTt;
+        var b = C.computeBilling(amount, info, currentRate, usdTtForCalc);
+        renderResult(b, info, currentRate, isManualRate, amount, true);
     }
 
     // ───────── 최근 이용 기록 ─────────

@@ -553,6 +553,7 @@ button { font-family: inherit; }
 }
 .result-badge.live { color: var(--green); border-color: rgba(16, 185, 129, .4); background: rgba(16, 185, 129, .1); }
 .result-badge.manual { color: var(--pink); border-color: rgba(244, 114, 182, .45); background: rgba(244, 114, 182, .12); }
+.result-badge.preview { border-style: dashed; opacity: .92; }
 #final_res {
     font-size: 30px;
     font-weight: 900;
