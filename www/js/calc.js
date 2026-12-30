@@ -323,6 +323,57 @@ const CURRENCY_MAP = {
         return CURRENCY_CODES.map(function (code) { return CURRENCY_MAP[code]; });
     }
 
+    /** 저장된 기록 한 건의 원화 금액(숫자). "89,950" 같은 문자열도 읽는다. */
+    function historyKrw(item) {
+        if (!item || typeof item !== 'object') return NaN;
+        var raw = item.finalKrw;
+        if (typeof raw === 'number') return isFinite(raw) ? raw : NaN;
+        var digits = String(raw == null ? '' : raw).replace(/[^0-9.-]/g, '');
+        if (digits === '' || digits === '-') return NaN;
+        var n = parseFloat(digits);
+        return isFinite(n) ? n : NaN;
+    }
+
+    /**
+     * 최근 이용 기록(30건)의 이번 달·오늘 합계. 기록 시각(ts, ms) 기준.
+     * 날짜가 없는 옛 기록·금액이 없는 기록은 건너뛴다.
+     * @returns {{monthTotal:number, monthCount:number, todayTotal:number, todayCount:number}}
+     */
+    function summarizeHistory(items, nowMs) {
+        var out = { monthTotal: 0, monthCount: 0, todayTotal: 0, todayCount: 0 };
+        if (!Array.isArray(items)) return out;
+        var now = new Date(isFiniteNumber(nowMs) ? nowMs : Date.now());
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i];
+            if (!item || typeof item !== 'object') continue;
+            var ts = Number(item.ts);
+            if (!isFiniteNumber(ts) || ts <= 0) continue;
+            var krw = historyKrw(item);
+            if (!isFiniteNumber(krw)) continue;
+            var d = new Date(ts);
+            if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) {
+                out.monthTotal += krw;
+                out.monthCount++;
+                if (d.getDate() === now.getDate()) {
+                    out.todayTotal += krw;
+                    out.todayCount++;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 기록 패널에 보여 줄 한 줄 요약: "이번 달 89,950원 · 2건 · 오늘 1건". 이번 달 기록이 없으면 "". */
+    function formatHistorySummary(items, nowMs) {
+        var s = summarizeHistory(items, nowMs);
+        if (s.monthCount <= 0) return '';
+        var text = '이번 달 ' + formatKrw(s.monthTotal) + '원 · ' + s.monthCount + '건';
+        if (s.todayCount > 0) {
+            text += ' · 오늘 ' + formatKrw(s.todayTotal) + '원';
+        }
+        return text;
+    }
+
     function getSubCurrencyList(continentCode) {
         return getCurrencyList().filter(function (info) {
             if (info.isMajor) return false;
@@ -355,6 +406,9 @@ const CURRENCY_MAP = {
         trendPercentile: trendPercentile,
         parseDisplayedForeign: parseDisplayedForeign,
         getCurrencyList: getCurrencyList,
-        getSubCurrencyList: getSubCurrencyList
+        getSubCurrencyList: getSubCurrencyList,
+        historyKrw: historyKrw,
+        summarizeHistory: summarizeHistory,
+        formatHistorySummary: formatHistorySummary
     };
 });

@@ -35,6 +35,7 @@
     var resultCard = $('result_card'), finalRes = $('final_res'), resultBadge = $('result_mode_badge');
     var rateInfoLine = $('rate_info_line'), breakdownLine = $('breakdown_line');
     var historyBox = $('history_box'), historyCount = $('history_count'), btnClearHistory = $('btn_clear_history');
+    var historySummary = $('history_summary');
     var guideGrid = $('guide_grid'), guideHead = $('guide_head');
     var trendTitle = $('trend_title'), trendTrack = $('trend_slider_track');
     var trendSlideUsd = $('trend_slide_usd'), trendSlideSel = $('trend_slide_sel');
@@ -994,6 +995,8 @@
     function renderHistory() {
         historyCount.textContent = String(historyLog.length);
         btnClearHistory.disabled = historyLog.length === 0;
+        // v1.1.4: 이번 달·오늘 사용 합계 요약 (기록이 없으면 빈 문자열 → CSS :empty 로 숨김)
+        if (historySummary) historySummary.textContent = C.formatHistorySummary(historyLog, Date.now());
         historyBox.innerHTML = '';
 
         if (!historyLog.length) {

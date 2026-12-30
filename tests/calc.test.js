@@ -240,3 +240,40 @@ test('통화 목록: 기타 통화는 주요 통화를 제외하고 대륙으로
     const majors = C.getCurrencyList().filter((c) => c.isMajor).map((c) => c.code).sort();
     assert.deepEqual(majors, ['CNY', 'EUR', 'JPY', 'USD']);
 });
+
+test('기록 합계: 이번 달·오늘 사용액을 기록 시각(ts) 기준으로 더한다', () => {
+    const now = new Date(2026, 11, 30, 15, 0, 0).getTime(); // 2026-12-30 15:00
+    const items = [
+        { ts: new Date(2026, 11, 30, 10, 0, 0).getTime(), finalKrw: '12,345' },
+        { ts: new Date(2026, 11, 29, 23, 59, 0).getTime(), finalKrw: '89,950' },
+        { ts: new Date(2026, 10, 30, 12, 0, 0).getTime(), finalKrw: '50,000' }, // 지난달
+        { ts: new Date(2026, 11, 30, 9, 0, 0).getTime(), finalKrw: 1000 },       // 숫자 금액
+        '옛 문자열 기록',                                                          // 무시
+        { finalKrw: '7,000' },                                                    // ts 없음 → 무시
+        { ts: new Date(2026, 11, 30, 8, 0, 0).getTime(), finalKrw: '-' }         // 금액 없음 → 무시
+    ];
+    const s = C.summarizeHistory(items, now);
+    assert.equal(s.monthCount, 3);
+    assert.equal(s.monthTotal, 12345 + 89950 + 1000);
+    assert.equal(s.todayCount, 2);
+    assert.equal(s.todayTotal, 12345 + 1000);
+    assert.equal(C.formatHistorySummary(items, now), '이번 달 103,295원 · 3건 · 오늘 13,345원');
+});
+
+test('기록 합계: 이번 달 기록이 없으면 요약 문구는 빈 문자열', () => {
+    const now = new Date(2026, 11, 30, 15, 0, 0).getTime();
+    assert.equal(C.formatHistorySummary([], now), '');
+    assert.equal(C.formatHistorySummary(null, now), '');
+    const lastMonth = [{ ts: new Date(2026, 10, 1, 0, 0, 0).getTime(), finalKrw: '9,000' }];
+    assert.equal(C.formatHistorySummary(lastMonth, now), '');
+    assert.equal(C.summarizeHistory(lastMonth, now).monthCount, 0);
+});
+
+test('기록 합계: 오늘 기록이 없으면 오늘 문구는 생략한다', () => {
+    const now = new Date(2026, 11, 30, 15, 0, 0).getTime();
+    const items = [{ ts: new Date(2026, 11, 1, 9, 0, 0).getTime(), finalKrw: '5,500' }];
+    assert.equal(C.formatHistorySummary(items, now), '이번 달 5,500원 · 1건');
+    assert.equal(C.historyKrw({ finalKrw: '1,234' }), 1234);
+    assert.equal(Number.isNaN(C.historyKrw({ finalKrw: 'abc' })), true);
+    assert.equal(Number.isNaN(C.historyKrw(null)), true);
+});
